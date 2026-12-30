@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لغز الفوانيس</title>
+<meta name="claude:search" content="لعبة ألغاز عربية: اضغط الفوانيس حتى تنطفئ كلها. 500 مرحلة بأشكال مختلفة تزداد صعوبة، مع عملات وتلميحات وتخطي ومتجر وإعلان تجريبيين. تشبه لعبة Lights Out.">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e8edf6;--ink:#17233f;--tile:#c5cee0;--lit:#ffbe3d;--hint:#0b8f7a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101a33;--ink:#eef1fa;--tile:#24325a;--hint:#4fe0c4}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101a33;--ink:#eef1fa;--tile:#24325a;--hint:#4fe0c4}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Reem Kufi',Tahoma,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:24px 16px}
+h1{margin:0 0 4px;font-size:2rem}
+#grid{display:grid;gap:10px;margin:18px 0}
+.c{aspect-ratio:1;border:0;background:var(--tile);border-radius:50% 50% 14px 14px;cursor:pointer}
+.c.x{visibility:hidden}
+.c.on{background:var(--lit);box-shadow:0 0 20px var(--lit)}
+.c.h{outline:4px dashed var(--hint);outline-offset:2px}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:3px solid var(--ink)}
+.b{background:none;border:2px solid var(--ink);border-radius:8px;padding:6px 14px;margin:4px;cursor:pointer}
+.b[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+#msg{min-height:1.6em;font-size:1.15rem}
+
+:root,:root[data-theme="light"],:root:not([data-theme="light"]){color-scheme:dark;--bg:#14123a;--ink:#fff4d6;--tile:#2c2a66;--hint:#4fe0c4}
+body{min-height:100vh;background:radial-gradient(circle at 50% 0,#3b2f7a,#14123a 65%) fixed}
+h1{color:#ffcf5c;text-shadow:0 0 18px #ffab2e88}
+#grid{background:#0d0b2a99;border:2px solid #ffcf5c55;border-radius:24px;padding:16px}
+.c{border-top:5px solid #8d7ac9;transition:background .2s,transform .1s}
+.c:active{transform:scale(.9)}
+.c.on{background:radial-gradient(circle at 50% 55%,#fff6c2,#ffbe3d 45%,#e8771f);border-top-color:#8a4b12}
+.b{background:#2c2a66;border:0;border-bottom:4px solid #0d0b2a;border-radius:14px;padding:10px 16px}
+#next,#play{background:#ffbe3d;color:#2a1600;border-bottom-color:#a85f0c}
+#home{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 45%,#5a3f8f,#14123a 70%)}
+#home[hidden]{display:none}
+#home h1{font-size:2.8rem;margin:0}
+#home i{width:110px;height:140px;border-radius:50% 50% 24px 24px;border-top:14px solid #8a4b12;background:radial-gradient(circle,#fff6c2,#ffbe3d 45%,#e8771f);box-shadow:0 0 60px #ffbe3d}
+#play{font-size:1.5rem;padding:14px 56px}
+#menu{margin-top:8px}
+</style>
+</head>
+<body>
+<div id="home"><i aria-hidden="true"></i><h1>لغز الفوانيس</h1><p>500 مرحلة من النور والتفكير</p><button class="b" id="play">ابدأ اللعب</button></div>
+<main>
+<h1>لغز الفوانيس</h1>
+<p>أطفئ كل الفوانيس. كل ضغطة تقلب الفانوس وجيرانه من الأعلى والأسفل واليمين واليسار.</p>
+<p id="top"></p>
+<div id="grid"></div>
+<p id="msg" aria-live="polite"></p>
+<button class="b" id="next" hidden>المرحلة التالية</button>
+<button class="b" id="dbl" hidden>ضاعف ربحك بإعلان</button>
+<button class="b" id="gift"></button>
+<button class="b" id="hint">تلميح (20)</button>
+<button class="b" id="skip">تخطي المرحلة (100)</button>
+<button class="b" id="again">أعد المحاولة</button>
+<button class="b" id="ad">إعلان تجريبي (+25)</button>
+<button class="b" id="shop">متجر العملات</button>
+<div id="store" hidden><p>متجر تجريبي، ما ينسحب منك أي مبلغ.</p>
+<button class="b" data-c="100">100 عملة</button><button class="b" data-c="500">500 عملة</button><button class="b" data-c="1500">1500 عملة</button></div>
+<button class="b" id="mute"></button>
+<button class="b" id="menu">الرئيسية</button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let L=1,coins=50,n,mask,on,sol,start,moves,hint,done,prize=0;
+try{const d=JSON.parse(localStorage.getItem('fanous'));if(d){L=d.L;coins=d.coins}}catch(e){}
+const save=()=>{try{localStorage.setItem('fanous',JSON.stringify({L:L+(done&&L<500?1:0),coins}))}catch(e){}};
+let seed=7;const rnd=()=>(seed=(seed*48271)%2147483647)/2147483647;
+const LV=[],seen=new Set();
+for(let l=1;l<=500;l++){
+  const s=l<=40?4:l<=150?5:l<=320?6:7;
+  let m,key,cells;
+  do{
+    m=Array(s*s).fill(false);
+    for(let r=0;r<s;r++)for(let c=0;c<Math.ceil(s/2);c++){const v=rnd()<.68;m[r*s+c]=m[r*s+s-1-c]=v}
+    cells=m.flatMap((v,i)=>v?[i]:[]);key=s+m.map(Number).join('');
+  }while(cells.length<s*s/2||seen.has(key));
+  seen.add(key);
+  const k=Math.min(2+Math.floor(l/22),Math.ceil(cells.length*.6));
+  let p,lit;
+  do{
+    const pool=[...cells];p=[];
+    while(p.length<k)p.push(pool.splice(Math.floor(rnd()*pool.length),1)[0]);
+    lit=Array(s*s).fill(false);p.forEach(i=>flip(i,lit,m,s));
+  }while(!lit.includes(true));
+  LV.push({s,m,p,lit});
+}
+function flip(i,a,m,s){
+  const r=Math.floor(i/s),c=i%s;
+  [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([u,v])=>{
+    const y=r+u,x=c+v,j=y*s+x;
+    if(y>=0&&y<s&&x>=0&&x<s&&m[j])a[j]=!a[j];
+  });
+}
+function load(){
+  const v=LV[L-1];n=v.s;mask=v.m;on=[...v.lit];sol=new Set(v.p);moves=0;hint=-1;done=false;prize=0;draw();
+}
+function draw(msg){
+  const g=$('grid');g.style.gridTemplateColumns=`repeat(${n},1fr)`;g.innerHTML='';
+  on.forEach((v,i)=>{
+    const b=document.createElement('button');
+    b.className='c'+(v?' on':'')+(i===hint?' h':'')+(mask[i]?'':' x');
+    b.setAttribute('aria-label',`فانوس ${i+1}، ${v?'مضيء':'مطفأ'}`);
+    b.onclick=()=>{
+      if(done)return;
+      flip(i,on,mask,n);setTimeout(()=>{if(done)[523,659,784,1047].forEach((f,k)=>tone(f,k*.11,.25,'triangle'));else tone(560,0,.12,'triangle')});sol.has(i)?sol.delete(i):sol.add(i);moves++;hint=-1;
+      if(!on.includes(true))win();else{draw();g.children[i].focus()}
+    };
+    g.appendChild(b);
+  });
+  $('top').textContent=`المرحلة ${L} من 500 · العملات: ${coins}`;
+  $('msg').textContent=msg||`الحركات: ${moves}`;
+  $('next').hidden=!done||L===500;
+  $('dbl').hidden=!done||!prize;
+}
+function win(){
+  done=true;const r=10+Math.floor(L/50)*2;coins+=r;prize=r;
+  const last=L===500;draw(last?'مبروك! أكملت كل المراحل':`أحسنت! ربحت ${r} عملة`);
+  save();
+}
+$('next').onclick=()=>{L++;load();save()};
+$('again').onclick=()=>{if(!done)load()};
+function pay(c){if(coins<c){draw('عملاتك ما تكفي');return false}coins-=c;return true}
+$('hint').onclick=()=>{if(done||hint>=0||!pay(20))return;hint=[...sol][0];save();draw()};
+$('skip').onclick=()=>{if(done||L===500||!pay(100))return;L++;load();save()};
+$('shop').onclick=()=>{$('store').hidden=!$('store').hidden};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{coins+=+b.dataset.c;save();draw()});
+$('ad').onclick=()=>{
+  const b=$('ad');b.disabled=true;let t=5;
+  const id=setInterval(()=>{
+    b.textContent=`إعلان تجريبي… ${t--}`;
+    if(t<0){clearInterval(id);b.disabled=false;b.textContent='إعلان تجريبي (+25)';coins+=25;save();draw();tone(988);tone(1319,.09,.25);last=coins}
+  },1000);
+};
+const AdMob=window.Capacitor&&Capacitor.isNativePlatform()&&Capacitor.Plugins.AdMob;
+if(AdMob){
+  $('shop').hidden=true;
+  const b=$('ad');b.textContent='شاهد إعلان (+25)';
+  AdMob.initialize();
+  b.onclick=async()=>{
+    b.disabled=true;
+    try{
+      await AdMob.prepareRewardVideoAd({adId:'ca-app-pub-3940256099942544/5224354917',isTesting:true});
+      if(await AdMob.showRewardVideoAd()){coins+=25;save();draw();tone(988);tone(1319,.09,.25);last=coins}
+    }catch(e){draw('الإعلان ما متوفر حالياً')}
+    b.disabled=false;
+  };
+}
+load();
+$('play').onclick=()=>{$('home').hidden=true};
+$('menu').onclick=()=>{$('home').hidden=false};
+let ac,mute=false;
+try{mute=localStorage.getItem('fanousMute')==='1'}catch(e){}
+function tone(f,t=0,d=.12,type='sine'){
+  if(mute)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;
+    o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(.18,s);g.gain.exponentialRampToValueAtTime(.001,s+d);
+    o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+d);
+  }catch(e){}
+}
+const label=()=>{$('mute').textContent=mute?'الصوت: مطفي':'الصوت: يشتغل'};
+label();
+$('mute').onclick=()=>{mute=!mute;try{localStorage.setItem('fanousMute',mute?'1':'0')}catch(e){}label();tone(660)};
+let last=coins;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.id==='mute')return;
+  if($('msg').textContent==='عملاتك ما تكفي')tone(150,0,.25,'square');
+  else if(b.classList.contains('c')){last=coins;return}
+  else if(coins>last){tone(988,0,.1);tone(1319,.09,.25)}
+  else tone(440,0,.07);
+  last=coins;
+});
+const AdMobX=window.Capacitor&&Capacitor.isNativePlatform()&&Capacitor.Plugins.AdMob;
+$('shop').hidden=true;$('store').hidden=true;
+function watch(btn,cb){
+  btn.disabled=true;
+  if(AdMobX){
+    (async()=>{
+      try{
+        await AdMobX.prepareRewardVideoAd({adId:'ca-app-pub-3940256099942544/5224354917',isTesting:true});
+        if(await AdMobX.showRewardVideoAd())cb();
+      }catch(e){draw('الإعلان ما متوفر حالياً')}
+      btn.disabled=false;
+    })();
+  }else setTimeout(()=>{btn.disabled=false;cb()},3000);
+}
+function give(c){coins+=c;save();draw();tone(988);tone(1319,.09,.25);last=coins}
+$('ad').onclick=()=>watch($('ad'),()=>give(25));
+$('dbl').onclick=()=>{const p=prize,l=L;watch($('dbl'),()=>{if(L===l){prize=0}give(p)})};
+const today=()=>new Date().toDateString();
+let got='';try{got=localStorage.getItem('fanousGift')}catch(e){}
+const gift=()=>{const u=got===today();$('gift').disabled=u;$('gift').textContent=u?'رجّع باجر للهدية':'الهدية اليومية (+50)'};
+gift();
+$('gift').onclick=()=>{if(got===today())return;got=today();try{localStorage.setItem('fanousGift',got)}catch(e){}give(50);gift()};
+$('menu').addEventListener('click',gift);
+</script>
+</body>
+</html>
